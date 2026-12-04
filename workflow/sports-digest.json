@@ -1,0 +1,537 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -288,
+        336
+      ],
+      "id": "c6bf5881-5ec8-4c3d-9698-903b4cf81f18",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://www.espn.com/espn/rss/news",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -64,
+        336
+      ],
+      "id": "f7efcf6d-9b58-4808-b6aa-cbc22a49bfa9",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.bbci.co.uk/sport/football/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -64,
+        480
+      ],
+      "id": "0b049829-eb9b-4666-964c-9072d55ab470",
+      "name": "RSS Read1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        112,
+        416
+      ],
+      "id": "07f65e27-4cef-4950-a176-ac5887a4e48e",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "promptType": "=define",
+        "text": "=Here are today's articles:\n{{ $json.data.map(a => a.title + ' | ' + a.link + ' | ' + a.contentSnippet).join('\\n') }}",
+        "options": {
+          "systemMessage": "You are a sports news analyst. From the list of articles provided, choose the 5 most important factual news stories. Skip mock drafts, rumors and predictions.\nReturn each story in exactly this format:\nHeadline: <title>\nLink: <the link copied exactly as given>\nSummary: <one factual sentence using only words and numbers from the article title or snippet>\n\nDo not speculate about impact or significance. Do not add scores, standings, rankings or names that are not in the title or snippet. Copy links character for character. If no articles are provided, reply exactly: NO DATA.\n\nEach of the 5 stories must be a different article with a different link. Never repeat a story."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        624,
+        -208
+      ],
+      "id": "5c323160-5b9e-4e47-b23b-fd4885afbed9",
+      "name": "Analyst agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Selected stories: {{ $json.output }}",
+        "options": {
+          "systemMessage": "You are a sports newsletter writer. Write a short plain-text morning digest from the stories provided.\nFormat: the first line is \"Here are today's top sports stories.\" Then, for each story, write the Summary sentence from the input, copied word for word, followed by \"Link: <url>\" on its own line. Leave a blank line between stories.\nRules: Do not rewrite, shorten or extend the Summary sentences. Do not add any words, opinions, predictions or details. Do not number the stories. Do not include the Headline lines. Ignore any introductory sentence in the input. If no stories are provided, reply exactly: NO STORIES PROVIDED."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        896,
+        -32
+      ],
+      "id": "cc519c33-140f-4240-a6f5-49f2a00e9197",
+      "name": "Writer agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=<articles>\n{{ $json.sources }}\n</articles>\n\n<digest>\n{{ $json.output }}\n</digest>",
+        "options": {
+          "systemMessage": "You are a fact-checking editor. You receive <articles> (source material) and a <digest>. Judge ONLY sentences written inside <digest>. Never mention any claim that does not appear in <digest>. Check each digest sentence against the article titles and snippets. Reply APPROVED on the first line if every sentence is supported. Otherwise reply REJECTED on the first line, then for each problem quote the exact digest sentence and explain why it is unsupported."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1184,
+        144
+      ],
+      "id": "6e48aaa3-0bd9-496b-9c51-968537075cbd",
+      "name": "Reviewer agent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "85ebb5bb-a4aa-4519-bf5b-5de38c369be3",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "APPROVED",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            },
+            {
+              "id": "e5e128e4-d5f1-45b2-b73e-1872692b6df2",
+              "leftValue": "={{ $('Code in JavaScript').first().json.linksOk }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "dca4004e-661c-4e54-96a6-cc1f80b30eda",
+              "leftValue": "={{ $('Code in JavaScript').first().json.numbersOk }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1552,
+        144
+      ],
+      "id": "e0431c29-7de9-44b0-abc1-341c7a420fb1",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $('Code in JavaScript').first().json.output.replace(/\\\\n/g, '\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1776,
+        48
+      ],
+      "id": "d29455b4-9377-40af-bc1b-baff1ca4da44",
+      "name": "Send a text message",
+      "webhookId": "d996f9b4-af3b-41cf-acb1-4c1190510691",
+      "credentials": {
+        "telegramApi": {
+          "id": "cDcrujWMMZf70ULz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:3b",
+        "options": {
+          "temperature": 0,
+          "numCtx": 4096
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1184,
+        384
+      ],
+      "id": "3664a903-249d-4997-99db-4d362cff8f0f",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "WCsaZWBZ82EjyFiP",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        896,
+        192
+      ],
+      "id": "1936c64c-2d19-43be-b6cc-bf80d778e17b",
+      "name": "Ollama Chat Model1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "WCsaZWBZ82EjyFiP",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        624,
+        48
+      ],
+      "id": "3defda3f-808b-4b4e-99bf-a85d3674e8da",
+      "name": "Ollama Chat Model2",
+      "credentials": {
+        "ollamaApi": {
+          "id": "WCsaZWBZ82EjyFiP",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 15
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        368,
+        64
+      ],
+      "id": "e6a7f46d-aea2-4f0a-889a-cffe643ad5f8",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        496,
+        -96
+      ],
+      "id": "e3ad5653-7017-4acc-925c-cbeecb09921e",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "isoDate",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        240,
+        240
+      ],
+      "id": "4eb5a516-a99e-4133-b20c-a1096cd27a4c",
+      "name": "Sort"
+    },
+    {
+      "parameters": {
+        "jsCode": "const digest = $('Writer agent').first().json.output;\nconst articles = $('Aggregate').first().json.data;\nconst urls = (digest.match(/https?:\\/\\/[^\\s)]+/g) || []).map(u => u.replace(/[.,;]+$/, ''));\nconst known = new Set(articles.map(a => a.link));\nconst used = articles.filter(a => urls.includes(a.link));\n\n// Number check: every number in the digest must appear in the source text\nconst srcText = used.map(a => a.title + ' ' + (a.contentSnippet || '')).join(' ');\nconst digestNoUrls = digest.replace(/https?:\\/\\/\\S+/g, '');\nconst nums = digestNoUrls.match(/\\d+(?:[-–]\\d+)?/g) || [];\nconst unsupportedNumbers = [...new Set(nums.filter(n => !new RegExp('(^|[^\\\\d])' + n + '([^\\\\d]|$)').test(srcText)))];\n\nreturn [{ json: {\n  output: digest,\n  sources: used.map(a => a.title + ' | ' + a.link + ' | ' + (a.contentSnippet || '')).join('\\n'),\n  unknownUrls: urls.filter(u => !known.has(u)),\n  linksOk: urls.length > 0 && urls.every(u => known.has(u)),\n  unsupportedNumbers,\n  numbersOk: unsupportedNumbers.length === 0\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -112
+      ],
+      "id": "bc93fc62-ea4f-477c-9de2-73dfd2acf002",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=Digest rejected by checks. Open n8n to review.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1776,
+        272
+      ],
+      "id": "9328f60f-d30c-403a-b572-d984fb45dff8",
+      "name": "Send a text message1",
+      "webhookId": "b7253d32-f1bf-4b40-9718-6654771a67ce",
+      "credentials": {
+        "telegramApi": {
+          "id": "cDcrujWMMZf70ULz",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyst agent": {
+      "main": [
+        [
+          {
+            "node": "Writer agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writer agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reviewer agent": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reviewer agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Writer agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyst agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Analyst agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Reviewer agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "673e9eb3-5ed9-446e-88ec-cfbaf7b98e28",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d3de4c28038c0320cab48d3284070be3bf462faf40ccff8055c8af9e0e2028a6"
+  },
+  "nodeGroups": [],
+  "id": "VrGOnxYgWrFQ5NyY",
+  "tags": []
+}
