@@ -38,3 +38,7 @@ If any check fails, nothing is published and a rejection message is sent.
   model for the Analyst and Reviewer improves quality.
 - Runs on 8 GB RAM, but close other heavy apps first.
 - No secrets are stored in this repository.
+
+## Images
+<img width="1837" height="1057" alt="Screenshot 1" src="https://github.com/user-attachments/assets/c91cab5c-a59d-4f0f-a056-279478750e88" />
+<img width="1778" height="735" alt="Screenshot 2" src="https://github.com/user-attachments/assets/16da9fd0-6bf7-4ddb-bda1-c8016bbe5995" />
